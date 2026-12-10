@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
+import request from 'supertest';
 import { AuthController } from '../auth.controller';
 import { AuthService } from '../auth.service';
 
@@ -41,15 +42,13 @@ describe('AuthController OTP admin endpoints', () => {
   });
 
   it('returns 404 for POST /auth/otp/process', async () => {
-    const request = require('supertest')(app.getHttpServer());
-    await request.post('/auth/otp/process').expect(404);
+    await request(app.getHttpServer()).post('/auth/otp/process').expect(404);
 
     expect(authService.processPendingOtpRequests).not.toHaveBeenCalled();
   });
 
   it('returns 404 for POST /auth/otp/cleanup', async () => {
-    const request = require('supertest')(app.getHttpServer());
-    await request.post('/auth/otp/cleanup').expect(404);
+    await request(app.getHttpServer()).post('/auth/otp/cleanup').expect(404);
 
     expect(authService.cleanupExpiredOtps).not.toHaveBeenCalled();
   });
@@ -67,18 +66,22 @@ describe('AuthController OTP admin endpoints', () => {
 
   it('still serves the public OTP endpoints', async () => {
     // Guards against over-removal: request/verify are legitimate anonymous flows.
-    const routes = [
-      '/auth/otp/request',
-      '/auth/otp/verify',
-    ] as const;
+    const routes = ['/auth/otp/request', '/auth/otp/verify'] as const;
 
     for (const route of routes) {
-      authService.requestUserOtp.mockResolvedValue({ message: 'ok', requestId: '1' });
-      authService.verifyUserOtp.mockResolvedValue({ accessToken: 't', user: {} });
+      authService.requestUserOtp.mockResolvedValue({
+        message: 'ok',
+        requestId: '1',
+      });
+      authService.verifyUserOtp.mockResolvedValue({
+        accessToken: 't',
+        user: {},
+      });
       // A 500 from the mock proves the route resolved to a handler; a 404 would
       // mean the route was removed by mistake.
-      const request = require('supertest')(app.getHttpServer());
-      await request.post(route).send({ email: 'a@b.c', otp: '123456' });
+      await request(app.getHttpServer())
+        .post(route)
+        .send({ email: 'a@b.c', otp: '123456' });
     }
   });
 });

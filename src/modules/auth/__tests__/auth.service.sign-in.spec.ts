@@ -6,7 +6,7 @@ import { AuthService } from '../auth.service';
 import { UsersService } from '../../users/users.service';
 import { BlockchainService } from '../../blockchain/blockchain.service';
 import { UserOtp } from '../entities/user-otp.entity';
-import * as bcrypt from 'bcrypt';
+import bcrypt from 'bcrypt';
 
 describe('AuthService.signIn', () => {
   let service: AuthService;
@@ -52,21 +52,21 @@ describe('AuthService.signIn', () => {
   it('throws for an unknown email', async () => {
     usersService.findByEmail.mockResolvedValue(null);
 
-    await expect(service.signIn('nobody@example.com', password)).rejects.toThrow(
-      UnauthorizedException,
-    );
+    await expect(
+      service.signIn('nobody@example.com', password),
+    ).rejects.toThrow(UnauthorizedException);
     // A missing account must not look different from a bad password.
-    await expect(service.signIn('nobody@example.com', password)).rejects.toThrow(
-      'Invalid credentials',
-    );
+    await expect(
+      service.signIn('nobody@example.com', password),
+    ).rejects.toThrow('Invalid credentials');
   });
 
   it('throws for a wrong password', async () => {
     usersService.findByEmail.mockResolvedValue(user());
 
-    await expect(service.signIn('user@example.com', 'wrong-password')).rejects.toThrow(
-      UnauthorizedException,
-    );
+    await expect(
+      service.signIn('user@example.com', 'wrong-password'),
+    ).rejects.toThrow(UnauthorizedException);
   });
 
   it('rejects a deactivated user even with the correct password', async () => {
@@ -80,7 +80,9 @@ describe('AuthService.signIn', () => {
   it('does not issue a token or record a login for a deactivated user', async () => {
     usersService.findByEmail.mockResolvedValue(user({ isActive: false }));
 
-    await expect(service.signIn('user@example.com', password)).rejects.toThrow();
+    await expect(
+      service.signIn('user@example.com', password),
+    ).rejects.toThrow();
     expect(usersService.updateLastLogin).not.toHaveBeenCalled();
   });
 
@@ -95,10 +97,10 @@ describe('AuthService.signIn', () => {
 
   it('uses an identical message for unknown, wrong-password, and deactivated', async () => {
     // Guards the user-enumeration oracle: all three must be indistinguishable.
-    const messageFor = async (setup: () => void) => {
+    const messageFor = async (setup: () => void, pwd: string = password) => {
       setup();
       try {
-        await service.signIn('user@example.com', password);
+        await service.signIn('user@example.com', pwd);
         return null;
       } catch (error) {
         return (error as UnauthorizedException).message;
@@ -108,11 +110,9 @@ describe('AuthService.signIn', () => {
     const unknown = await messageFor(() =>
       usersService.findByEmail.mockResolvedValue(null),
     );
-    const wrongPassword = await messageFor(async () => {
+    const wrongPassword = await messageFor(() => {
       usersService.findByEmail.mockResolvedValue(user());
-      await expect(service.signIn('user@example.com', 'nope')).rejects.toThrow();
-      return undefined;
-    });
+    }, 'nope');
     const deactivated = await messageFor(() =>
       usersService.findByEmail.mockResolvedValue(user({ isActive: false })),
     );
@@ -126,9 +126,9 @@ describe('AuthService.signIn', () => {
     const compareSpy = jest.spyOn(bcrypt, 'compare');
     usersService.findByEmail.mockResolvedValue(user({ isActive: false }));
 
-    await expect(service.signIn('user@example.com', 'wrong-password')).rejects.toThrow(
-      'Invalid credentials',
-    );
+    await expect(
+      service.signIn('user@example.com', 'wrong-password'),
+    ).rejects.toThrow('Invalid credentials');
     // bcrypt ran, so the password was verified before any status check.
     expect(compareSpy).toHaveBeenCalled();
   });
